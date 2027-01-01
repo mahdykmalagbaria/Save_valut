@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test'
+
+test('keyboard navigation, mobile Hebrew, dark and light preferences survive reload', async ({ page }) => {
+  await page.goto('/')
+  const screenshot = async (name: string) => {
+    if (process.env.SV_VISUAL) await page.screenshot({ path: process.env.SV_VISUAL + '/' + name + '.png' })
+  }
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await screenshot('login')
+  await page.getByRole('button', { name: 'Explore demo' }).click()
+  await expect(page.getByText('Motorcycle', { exact: true }).first()).toBeVisible()
+  await screenshot('dashboard')
+  await page.setViewportSize({ width: 360, height: 780 })
+  const html = page.locator('html')
+  try {
+    await page.getByRole('button', { name: 'Dark mode' }).click()
+    await expect(html).toHaveAttribute('data-mode', 'dark')
+    await page.getByRole('button', { name: 'עברית' }).click()
+    await expect(html).toHaveAttribute('dir', 'rtl')
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'לוח בקרה' })).toBeVisible()
+    await expect(html).toHaveAttribute('lang', 'he')
+    await expect(html).toHaveAttribute('data-mode', 'dark')
+    await expect(page.getByText('יתרה כוללת', { exact: true })).toBeVisible()
+    await screenshot('mobile')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    const open = page.getByRole('button', { name: 'פתיחת תפריט' })
+    await open.focus()
+    await page.keyboard.press('Enter')
+    const nav = page.getByRole('navigation')
+    await expect(nav).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(nav).toBeHidden()
+    await expect(open).toBeFocused()
+    await open.click()
+    await nav.getByRole('link', { name: 'תנועות', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'תנועות', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Main wallet/ }).first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  } finally {
+    await page.keyboard.press('Escape')
+    const english = page.getByRole('button', { name: 'English' })
+    if (await english.isVisible()) await english.click()
+    await expect(html).toHaveAttribute('dir', 'ltr')
+    await page.getByRole('button', { name: 'Light mode' }).click()
+    await expect(html).toHaveAttribute('data-mode', 'light')
+  }
+})
